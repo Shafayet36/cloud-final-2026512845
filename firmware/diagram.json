@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "author": "ISLAM SHAFAYET UL",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-s3-devkitc-1", "id": "esp", "top": 9.42, "left": -53.03, "attrs": {} },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht1",
+      "top": -9.3,
+      "left": 138.6,
+      "attrs": { "temperature": "26.7", "humidity": "59" }
+    },
+    { "type": "wokwi-vcc", "id": "vcc1", "top": -8.84, "left": 76.8, "attrs": {} },
+    { "type": "wokwi-gnd", "id": "gnd1", "top": 211.2, "left": 172.2, "attrs": {} }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "dht1:VCC", "vcc1:VCC", "red", [ "v9.6", "h-67.2" ] ],
+    [ "esp:21", "dht1:SDA", "green", [ "h0" ] ],
+    [ "dht1:GND", "gnd1:GND", "black", [ "v0" ] ]
+  ],
+  "dependencies": {}
+}
