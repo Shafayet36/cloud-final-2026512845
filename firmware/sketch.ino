@@ -53,7 +53,7 @@ const char* SCENARIO =
 // Regenerate the exposed key in Azure Portal.
 // Paste the NEW device primary key here.
 const char* DEVICE_KEY =
-  "T6KGRbEhmZU0LCcC1umsrbstTfAA5aggWvlcl3Ola0U=";
+  "-----------------";
 
 // --------------------------------------------------
 // 3. Sensor and timing
