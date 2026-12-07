@@ -39,7 +39,7 @@ module.exports = async function (context, req) {
             "Content-Type": "application/json"
         },
         body: {
-            scenario: "S26",
+            scenario: "Scenario Name Here==",
             deviceId: deviceId,
             count: filteredReadings.length,
             from: from || null,
