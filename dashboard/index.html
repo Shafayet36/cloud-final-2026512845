@@ -1,0 +1,402 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SenseCloud - S26 Dashboard</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #101827;
+    color: white;
+    padding: 25px;
+}
+
+h1 { color: #55c8ff; }
+.subtitle { color: #aab8ca; }
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(210px,1fr));
+    gap: 18px;
+    margin-top: 25px;
+}
+
+.card {
+    background: #1d2a3d;
+    border-radius: 14px;
+    padding: 22px;
+}
+
+.card h3 { color: #aab8ca; }
+
+.value {
+    font-size: 34px;
+    font-weight: bold;
+}
+
+.status-fresh { color: #22c55e; }
+.status-pleasant { color: #84cc16; }
+.status-humid { color: #f59e0b; }
+.status-oppressive { color: #ef4444; }
+
+#connection { color: #ffcc66; }
+
+canvas { max-height: 300px; }
+
+.trend-up { color: #ef4444; }
+.trend-down { color: #22c55e; }
+.trend-stable { color: #55c8ff; }
+
+.trend-description {
+    color: #aab8ca;
+    font-size: 14px;
+    margin-top: 8px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>SenseCloud — S26</h1>
+<p class="subtitle">Hanok Guesthouse, Gyeongju</p>
+<p>Device:Your Device ID</p>
+<p id="connection">Connecting...</p>
+
+<div class="grid">
+
+    <div class="card">
+        <h3>Temperature</h3>
+        <div class="value" id="temperature">-- °C</div>
+    </div>
+
+    <div class="card">
+        <h3>Humidity</h3>
+        <div class="value" id="humidity">-- %</div>
+    </div>
+
+    <div class="card">
+        <h3>Discomfort Index</h3>
+        <div class="value" id="di">--</div>
+    </div>
+
+    <div class="card">
+        <h3>Status</h3>
+        <div class="value status" id="status">--</div>
+    </div>
+
+    <!-- NEW: DI Trend Arrow Widget -->
+    <div class="card">
+        <h3>Discomfort Index Trend</h3>
+        <div class="value trend-stable" id="trendArrow">→</div>
+        <div class="trend-description" id="trendDescription">
+            Waiting for readings...
+        </div>
+    </div>
+
+</div>
+
+<div class="card" style="margin-top:22px">
+    <h3>Temperature History</h3>
+    <canvas id="temperatureChart"></canvas>
+</div>
+
+<div class="card" style="margin-top:22px">
+    <h3>Humidity History</h3>
+    <canvas id="humidityChart"></canvas>
+</div>
+
+<p id="updated">Last updated: --</p>
+
+<script>
+
+const BASE_URL =
+"YOUR_FUNCTION_URL";
+
+// Do not put a real Function Key in a public GitHub repository.
+// Configure your API securely before deployment.
+const FUNCTION_KEY = "YOUR_FUNCTION_KEY";
+
+const DEVICE_ID = "YOUR_Device ID";
+
+// Stores the previous Discomfort Index
+let previousDI = null;
+
+// Temperature Chart
+const tempChart = new Chart(
+    document.getElementById("temperatureChart"),
+    {
+        type: "line",
+        data: {
+            labels: [],
+            datasets: [{
+                label: "Temperature °C",
+                data: [],
+                borderWidth: 2,
+                tension: 0.3
+            }]
+        }
+    }
+);
+
+// Humidity Chart
+const humChart = new Chart(
+    document.getElementById("humidityChart"),
+    {
+        type: "line",
+        data: {
+            labels: [],
+            datasets: [{
+                label: "Humidity %",
+                data: [],
+                borderWidth: 2,
+                tension: 0.3
+            }]
+        }
+    }
+);
+
+// Calculate Discomfort Index
+function calculateDI(t, rh) {
+    const di =
+        0.81*t + 0.01*rh*(0.99*t - 14.3) + 46.3;
+
+    return Math.round(di * 100) / 100;
+}
+
+// Determine status
+function getStatus(di) {
+    if (di < 68) return "FRESH";
+    if (di < 75) return "PLEASANT";
+    if (di < 80) return "HUMID";
+    return "OPPRESSIVE";
+}
+
+// Determine trend using 0.5 threshold
+function getTrend(currentDI, previousDI) {
+
+    if (previousDI === null) {
+        return {
+            arrow: "→",
+            className: "trend-stable",
+            description: "Waiting for previous reading"
+        };
+    }
+
+    const difference = currentDI - previousDI;
+
+    if (difference > 0.5) {
+        return {
+            arrow: "↑",
+            className: "trend-up",
+            description: "DI increased by " +
+                difference.toFixed(2)
+        };
+    }
+
+    if (difference < -0.5) {
+        return {
+            arrow: "↓",
+            className: "trend-down",
+            description: "DI decreased by " +
+                Math.abs(difference).toFixed(2)
+        };
+    }
+
+    return {
+        arrow: "→",
+        className: "trend-stable",
+        description: "No significant change"
+    };
+}
+
+// Update Dashboard
+function updateDashboard(data, addToChart = true) {
+
+    if (data.deviceId !== DEVICE_ID) return;
+
+    const t = Number(data.temperature);
+    const rh = Number(data.humidity);
+
+    if (!Number.isFinite(t) || !Number.isFinite(rh)) return;
+
+    const di = calculateDI(t, rh);
+    const status = getStatus(di);
+
+    // Temperature
+    document.getElementById("temperature").textContent =
+        t + " °C";
+
+    // Humidity
+    document.getElementById("humidity").textContent =
+        rh + " %";
+
+    // Discomfort Index
+    document.getElementById("di").textContent = di;
+
+    // Status
+    const statusElement = document.getElementById("status");
+
+    statusElement.textContent = status;
+    statusElement.className =
+        "value status-" + status.toLowerCase();
+
+    // Trend Arrow
+    const trend = getTrend(di, previousDI);
+
+    const trendElement =
+        document.getElementById("trendArrow");
+
+    trendElement.textContent = trend.arrow;
+    trendElement.className =
+        "value " + trend.className;
+
+    document.getElementById("trendDescription").textContent =
+        trend.description;
+
+    // Update previous DI for next comparison
+    previousDI = di;
+
+    // Last updated
+    document.getElementById("updated").textContent =
+        "Last updated: " + new Date().toLocaleString();
+
+    // Update charts only for new live readings
+    if (addToChart) {
+
+        const time = new Date(
+            data.receivedAt || Date.now()
+        ).toLocaleTimeString();
+
+        tempChart.data.labels.push(time);
+        tempChart.data.datasets[0].data.push(t);
+
+        humChart.data.labels.push(time);
+        humChart.data.datasets[0].data.push(rh);
+
+        if (tempChart.data.labels.length > 30) {
+            tempChart.data.labels.shift();
+            tempChart.data.datasets[0].data.shift();
+
+            humChart.data.labels.shift();
+            humChart.data.datasets[0].data.shift();
+        }
+
+        tempChart.update();
+        humChart.update();
+    }
+}
+
+// Load historical readings
+async function loadHistory() {
+
+    const url = BASE_URL + "/api/readings?deviceId=" +
+        encodeURIComponent(DEVICE_ID);
+
+    const response = await fetch(url, {
+        headers: {
+            "x-functions-key": FUNCTION_KEY
+        }
+    });
+
+    if (!response.ok) {
+        throw new Error("History API: " + response.status);
+    }
+
+    const result = await response.json();
+
+    // Newest first -> oldest first
+    const rows = (result.readings || [])
+        .slice()
+        .reverse();
+
+    rows.forEach(r => {
+
+        const label = new Date(
+            r.receivedAt
+        ).toLocaleTimeString();
+
+        tempChart.data.labels.push(label);
+        tempChart.data.datasets[0].data.push(r.temperature);
+
+        humChart.data.labels.push(label);
+        humChart.data.datasets[0].data.push(r.humidity);
+    });
+
+    tempChart.update();
+    humChart.update();
+
+    if (rows.length > 0) {
+
+        // Use the second-last reading as previous DI
+        if (rows.length > 1) {
+            const previous = rows[rows.length - 2];
+
+            previousDI = calculateDI(
+                Number(previous.temperature),
+                Number(previous.humidity)
+            );
+        }
+
+        // Show latest reading without duplicating chart data
+        updateDashboard(rows[rows.length - 1], false);
+    }
+}
+
+// Connect SignalR
+async function connectSignalR() {
+
+    const response = await fetch(BASE_URL + "/api/negotiate");
+
+    if (!response.ok) {
+        throw new Error("Negotiate API: " + response.status);
+    }
+
+    const info = await response.json();
+
+    const connection = new signalR.HubConnectionBuilder()
+        .withUrl(info.url, {
+            accessTokenFactory: () => info.accessToken
+        })
+        .withAutomaticReconnect()
+        .build();
+
+    connection.on("newReading", function(data) {
+        updateDashboard(data, true);
+    });
+
+    await connection.start();
+
+    document.getElementById("connection").textContent =
+        "SignalR: Connected";
+}
+
+// Start Dashboard
+async function startDashboard() {
+
+    try {
+
+        await loadHistory();
+        await connectSignalR();
+
+    } catch (error) {
+
+        document.getElementById("connection").textContent =
+            "Connection error: " + error.message;
+
+        console.error(error);
+    }
+}
+
+startDashboard();
+
+</script>
+
+</body>
+</html>
