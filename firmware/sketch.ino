@@ -5,9 +5,6 @@
  * MQTT over TLS, port 8883
  * SAS token generated automatically
  *
- * Scenario Card S26:
- * Device ID: s26-2026512845
- * Scenario:  S26
  * Interval:  40 seconds
  *
  * Libraries:
@@ -40,20 +37,20 @@ const char* WIFI_PASSWORD = "";
 
 // Verify this hostname in Azure IoT Hub > Overview
 const char* IOT_HUB_HOST =
-  "shafayetiot.azure-devices.net";
+  "Paste hostname in Azure IoT Hub";
 
 // Scenario Card S26
 const char* DEVICE_ID =
-  "s26-2026512845";
+  "Paste Device ID Here";
 
 const char* SCENARIO =
-  "S26";
+  "Paste Scenario Here";
 
 // IMPORTANT:
 // Regenerate the exposed key in Azure Portal.
 // Paste the NEW device primary key here.
 const char* DEVICE_KEY =
-  "-----------------";
+  "Paste the NEW device primary key here";
 
 // --------------------------------------------------
 // 3. Sensor and timing
